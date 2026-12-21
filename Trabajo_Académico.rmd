@@ -450,6 +450,21 @@ t_pareado_bilateral$conf.int
 
 El intervalo de confianza al 99% para la diferencia media es $IC=[0.03691, 0.47825]$.
 
+## Práctica 5
+
+### a)
+
+**Para el nivel de significación indicado, ¿se puede afirmar que existen diferencias significativas entre las medias de la variable Curricular.units.2nd.sem..enrolled. para los factores International y Target y su interacción?**
+
+### b)
+
+**Construid los intervalos LSD para los efectos simples y el gráfico de interacción en el caso de que la interacción haya salido significativa. ¿Qué conclusiones obtenéis de los gráficos obtenidos?**
+
+### c)
+
+**A la vista de los resultados anteriores, ¿cuáles serían las condiciones operativas óptimas para maximizar el valor de la variable Curricular.units.2nd.sem..enrolled.? Calculad un intervalo de confianza para el promedio esperado utilizando dichas condiciones operativas óptimas.**
+
+
 ## Práctica 6
 
 ### a)
@@ -536,3 +551,33 @@ Vcramer
 ```
 
 El valor obtenido es 0.1023, un valor muy cercano a 0 que confirma que la relación entre ambas variables es prácticamente nula.
+
+
+## Práctica 7
+
+### a)
+
+**Utilizad un test apropiado para determinar si la distribución de probabilidad de la variable Curricular.units.1st.sem..enrolled. es la misma para los grupos de estudiantes dados por Scholarship.holder=0 y Scholarship.holder=1. ¿Qué conclusiones se obtienen?**
+
+### b)
+
+**Aplicad un test no paramétrico para determinar si la variable Curricular.units.1st.sem..enrolled. tiende a tomar valores mayores para las chicas que para los chicos. Comprobad si se cumplen los requisitos necesarios para aplicar el test elegido (también mediante métodos no paramétricos). En caso de que se puedan aplicar varios tests, indicad cuáles y justificad vuestra elección.**
+
+### c)
+
+**Estudiad la correlación entre las variables Curricular.units.1st.sem..enrolled. y Curricular.units.2nd.sem..enrolled.. Programad una función para contrastar la hipótesis $H_0:\tau=0$ frente a $H_1:\tau\neq0$, donde $\tau$ es el coeficiente de correlación de Kendall, mediante un test de permutación y aplicadla a estas dos variables. ¿Qué conclusiones se obtienen?**
+
+
+## Cuestiones generales
+
+## a)
+
+**El equipo directivo de la institución afirma que el valor de Previous.qualification..grade. es inferior a 132. A partir de la información disponible en vuestra base de datos, determinad si es admisible dicha afirmación.**
+
+## b)
+
+**Estudiad si existen diferencias estadísticamente significativas entre las medias de la variable Previous.qualification..grade. para las distintas categorías de la variable Gender. Si las hay, indicad para qué categoría o categorías de dicha variable se obtiene un mayor valor de Previous.qualification..grade.. Comprobad si se cumplen las hipótesis necesarias para aplicar el método elegido.**
+
+## c)
+
+**Se desea comparar los valores de Admission.grade entre los estudiantes con Educational.special.needs=0 y Educational.special.needs=1. ¿Se podría decir que la variable Admission.grade toma valores significativamente superiores en el primer grupo que en el segundo? Discutid el procedimiento empleado para responder la pregunta.** 
