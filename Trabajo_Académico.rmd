@@ -531,25 +531,7 @@ Con $\alpha=0.01$, las tres medias reciben el mismo grupo LSD: no se aprecian di
 
 **A la vista de los resultados anteriores, ¿cuáles serían las condiciones operativas óptimas para maximizar el valor de la variable Curricular.units.2nd.sem..enrolled.? Calculad un intervalo de confianza para el promedio esperado utilizando dichas condiciones operativas óptimas.**
 
-La combinación con mayor media muestral es `International = 1` y `Target = Graduate`, con una media de 7 unidades. Sin embargo, al usar $\alpha=0.01$, no hay evidencia significativa de que esta combinación sea mejor que las demás. Se utiliza de todas formas como combinación de mayor media observada para obtener la predicción solicitada y calculamos su intervalo de confianza al 99%.
-
-```{r}
-Pmcoo_p5 <- predict(
-  modelo_p5,
-  newdata = data.frame(
-    International.p5 = factor(
-      "Internacional",
-      levels = levels(datos$International.p5)
-    ),
-    Target.p5 = factor("Graduate", levels = levels(datos$Target.p5))
-  ),
-  interval = "confidence",
-  level = 0.99
-)
-Pmcoo_p5
-```
-
-La predicción del promedio esperado es 7 unidades, con un intervalo de confianza del 99% de $[5.7866,\ 8.2134]$.
+Con $\alpha=0.01$, no se han encontrado diferencias significativas atribuibles a `International`, `Target` ni a su interacción. Por tanto, no hay evidencia suficiente para identificar unas condiciones operativas óptimas que maximicen la respuesta. Aunque `International = 1` y `Target = Graduate` presentan la mayor media muestral (7 unidades), esa diferencia no es estadísticamente significativa; por ello, no se selecciona esta combinación como óptima ni se calcula un intervalo de confianza para una combinación óptima no respaldada por los resultados.
 
 ## Práctica 6
 
