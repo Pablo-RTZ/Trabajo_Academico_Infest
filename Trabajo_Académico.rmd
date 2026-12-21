@@ -398,6 +398,9 @@ Con $\alpha=0.01$ , no se puede rechazar la igualdad de medias, pues p-valor = 0
 Para calcular la potencia del test, como $\verb|power.t.test|$ asume el mismo tamaño muestral y la misma desviación típica en ambos grupos, para actuar de forma conservadora, cogemos el mínimo tamaño muestral y el máximo de las dos desviaciones típicas.
 
 ```{r}
+chicas <- datos$Curricular.units.1st.sem..grade.[datos$Gender == 0]
+chicos <- datos$Curricular.units.1st.sem..grade.[datos$Gender == 1]
+
 power.t.test(
   n = min(length(chicas), length(chicos)),
   delta = 2.0305,
@@ -456,14 +459,97 @@ El intervalo de confianza al 99% para la diferencia media es $IC=[0.03691, 0.478
 
 **Para el nivel de significación indicado, ¿se puede afirmar que existen diferencias significativas entre las medias de la variable Curricular.units.2nd.sem..enrolled. para los factores International y Target y su interacción?**
 
+Tomamos un nivel de significación $\alpha=0.01$. Ajustamos un modelo ANOVA de dos factores con interacción. Los factores se convierten en factores de R para que se traten como categóricos.
+
+```{r}
+datos$International.p5 <- factor(
+  datos$International,
+  levels = c(0, 1),
+  labels = c("No internacional", "Internacional")
+)
+datos$Target.p5 <- factor(
+  datos$Target,
+  levels = c("Dropout", "Enrolled", "Graduate")
+)
+
+modelo_p5 <- aov(
+  Curricular.units.2nd.sem..enrolled. ~ International.p5 * Target.p5,
+  data = datos
+)
+summary(modelo_p5)
+```
+
+El contraste de interacción no resulta significativo ($p=0.4294>0.01$), por lo que no hay evidencia de que el efecto de `Target` dependa de `International`. Tampoco se detectan diferencias significativas entre los niveles de `International` ($p=0.5234>0.01$) ni entre los niveles de `Target` ($p=0.0408>0.01$). Por tanto, con $\alpha=0.01$ no hay evidencia suficiente para concluir que ningún factor principal ni la interacción afectan a la variable respuesta.
+
+Comprobamos también los residuos. La prueba de Shapiro-Wilk rechaza la normalidad ($p\approx5.75\cdot10^{-9}$); sin embargo, hay 22 observaciones en cada combinación de factores y no se detecta heterogeneidad significativa de varianzas con el ANOVA de los residuos al cuadrado ($p=0.694$). Por ello, interpretamos el ANOVA con cautela ante la falta de normalidad.
+
+```{r}
+shapiro.test(residuals(modelo_p5))
+
+residuos_p5 <- data.frame(
+  residuos = residuals(modelo_p5),
+  celda = interaction(datos$International.p5, datos$Target.p5)
+)
+summary(aov(residuos^2 ~ celda, data = residuos_p5))
+```
+
 ### b)
 
 **Construid los intervalos LSD para los efectos simples y el gráfico de interacción en el caso de que la interacción haya salido significativa. ¿Qué conclusiones obtenéis de los gráficos obtenidos?**
+
+Como la interacción no ha resultado significativa, no procede calcular intervalos LSD de efectos simples ni representar el gráfico de interacción. Aun así, calculamos los intervalos LSD de `Target` con $\alpha=0.01$, siguiendo el procedimiento de la práctica 5, para verificar que no hay diferencias significativas entre sus niveles.
+
+```{r}
+library(agricolae)
+LSD_p5 <- LSD.test(modelo_p5, "Target.p5", alpha = 0.01)
+
+medias_p5 <- LSD_p5$means[, "Curricular.units.2nd.sem..enrolled."]
+limite_p5 <- LSD_p5$statistics[, "LSD"] / 2
+intervalos_p5 <- data.frame(
+  Target = rownames(LSD_p5$means),
+  media = medias_p5,
+  inferior = medias_p5 - limite_p5,
+  superior = medias_p5 + limite_p5
+)
+intervalos_p5
+
+library(ggplot2)
+ggplot(intervalos_p5, aes(x = Target, y = media)) +
+  geom_errorbar(aes(ymin = inferior, ymax = superior), width = 0.15) +
+  geom_point(size = 2) +
+  labs(
+    title = "Intervalos LSD para Target",
+    x = "Target",
+    y = "Media de unidades matriculadas (2.º semestre)"
+  ) +
+  theme_minimal()
+```
+
+Con $\alpha=0.01$, las tres medias reciben el mismo grupo LSD: no se aprecian diferencias significativas entre `Graduate` (6.727), `Dropout` (5.636) y `Enrolled` (5.773). Los intervalos representados son intervalos LSD para comparar las medias, no intervalos de confianza individuales.
 
 ### c)
 
 **A la vista de los resultados anteriores, ¿cuáles serían las condiciones operativas óptimas para maximizar el valor de la variable Curricular.units.2nd.sem..enrolled.? Calculad un intervalo de confianza para el promedio esperado utilizando dichas condiciones operativas óptimas.**
 
+La combinación con mayor media muestral es `International = 1` y `Target = Graduate`, con una media de 7 unidades. Sin embargo, al usar $\alpha=0.01$, no hay evidencia significativa de que esta combinación sea mejor que las demás. Se utiliza de todas formas como combinación de mayor media observada para obtener la predicción solicitada y calculamos su intervalo de confianza al 99%.
+
+```{r}
+Pmcoo_p5 <- predict(
+  modelo_p5,
+  newdata = data.frame(
+    International.p5 = factor(
+      "Internacional",
+      levels = levels(datos$International.p5)
+    ),
+    Target.p5 = factor("Graduate", levels = levels(datos$Target.p5))
+  ),
+  interval = "confidence",
+  level = 0.99
+)
+Pmcoo_p5
+```
+
+La predicción del promedio esperado es 7 unidades, con un intervalo de confianza del 99% de $[5.7866,\ 8.2134]$.
 
 ## Práctica 6
 
@@ -516,7 +602,7 @@ El intervalo de confianza al 99% para la diferencia de proporciones (chicas - ch
 Queremos estudiar si existe relación entre las variables categóricas **Tuition.fees.up.to.date** y **Application.order.** Como ambas variables se han registrado sobre una única muestra aleatoria, aplicamos un test de independencia, y no de homogeneidad ni de comparación de dos proporciones. Primero, construimos la tabla de contingencia y la visualizamos mediante un gráfico mosaico.
 
 ```{r}
-tabla_p6b = table(datos$Application.order, datos$Tuition.fees.up.to.date); tabla
+tabla_p6b <- table(datos$Application.order, datos$Tuition.fees.up.to.date)
 mosaicplot(tabla_p6b, main = "Tuition fees up to date & Application order",
            color = c("green4", "red3"))
 chisq.test(tabla_p6b)$expected
@@ -552,7 +638,6 @@ Vcramer
 
 El valor obtenido es 0.1023, un valor muy cercano a 0 que confirma que la relación entre ambas variables es prácticamente nula.
 
-
 ## Práctica 7
 
 ### a)
@@ -565,8 +650,7 @@ El valor obtenido es 0.1023, un valor muy cercano a 0 que confirma que la relaci
 
 ### c)
 
-**Estudiad la correlación entre las variables Curricular.units.1st.sem..enrolled. y Curricular.units.2nd.sem..enrolled.. Programad una función para contrastar la hipótesis $H_0:\tau=0$ frente a $H_1:\tau\neq0$, donde $\tau$ es el coeficiente de correlación de Kendall, mediante un test de permutación y aplicadla a estas dos variables. ¿Qué conclusiones se obtienen?**
-
+**Estudiad la correlación entre las variables Curricular.units.1st.sem..enrolled. y Curricular.units.2nd.sem..enrolled.. Programad una función para contrastar la hipótesis** $H_0:\tau=0$ frente a $H_1:\tau\neq0$, donde $\tau$ es el coeficiente de correlación de Kendall, mediante un test de permutación y aplicadla a estas dos variables. ¿Qué conclusiones se obtienen?
 
 ## Cuestiones generales
 
@@ -580,4 +664,4 @@ El valor obtenido es 0.1023, un valor muy cercano a 0 que confirma que la relaci
 
 ## c)
 
-**Se desea comparar los valores de Admission.grade entre los estudiantes con Educational.special.needs=0 y Educational.special.needs=1. ¿Se podría decir que la variable Admission.grade toma valores significativamente superiores en el primer grupo que en el segundo? Discutid el procedimiento empleado para responder la pregunta.** 
+**Se desea comparar los valores de Admission.grade entre los estudiantes con Educational.special.needs=0 y Educational.special.needs=1. ¿Se podría decir que la variable Admission.grade toma valores significativamente superiores en el primer grupo que en el segundo? Discutid el procedimiento empleado para responder la pregunta.**
