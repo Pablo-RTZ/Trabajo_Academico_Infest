@@ -626,24 +626,251 @@ El valor obtenido es 0.1023, un valor muy cercano a 0 que confirma que la relaci
 
 **Utilizad un test apropiado para determinar si la distribución de probabilidad de la variable Curricular.units.1st.sem..enrolled. es la misma para los grupos de estudiantes dados por Scholarship.holder=0 y Scholarship.holder=1. ¿Qué conclusiones se obtienen?**
 
+Como las dos muestras contienen unidades curriculares matriculadas por estudiantes distintos, son independientes. Para contrastar si las distribuciones poblacionales son iguales sin suponer normalidad ni una distribución concreta, utilizamos el test de Kolmogorov-Smirnov de dos muestras:
+
+$$
+H_0:F_0(x)=F_1(x),\quad\forall x
+\qquad
+H_1:\exists x:F_0(x)\neq F_1(x).
+$$
+
+Representamos primero ambas distribuciones antes del contraste.
+
+```{r}
+mat_sin_beca <- datos$Curricular.units.1st.sem..enrolled.[datos$Scholarship.holder == 0]
+mat_con_beca <- datos$Curricular.units.1st.sem..enrolled.[datos$Scholarship.holder == 1]
+
+plot(density(mat_sin_beca),
+     main = "Unidades matriculadas según beca",
+     xlab = "Curricular.units.1st.sem..enrolled.",
+     col = "steelblue", lwd = 2)
+lines(density(mat_con_beca), col = "firebrick", lwd = 2)
+legend("topright", c("Sin beca", "Con beca"),
+       col = c("steelblue", "firebrick"), lwd = 2, bty = "n")
+
+ks.test(mat_sin_beca, mat_con_beca,
+        alternative = "two.sided")
+```
+
+Las frecuencias muestrales son 111 estudiantes sin beca y 21 con beca. El test arroja $D=0.18147$ y $p=0.1817$ para $\alpha=0.01$, por lo que no se rechaza $H_0$. Así, no existe evidencia suficiente para afirmar que las distribuciones de unidades matriculadas sean diferentes entre ambos grupos de beca.
+
 ### b)
 
 **Aplicad un test no paramétrico para determinar si la variable Curricular.units.1st.sem..enrolled. tiende a tomar valores mayores para las chicas que para los chicos. Comprobad si se cumplen los requisitos necesarios para aplicar el test elegido (también mediante métodos no paramétricos). En caso de que se puedan aplicar varios tests, indicad cuáles y justificad vuestra elección.**
+
+La variable contiene recuentos discretos y las distribuciones no son necesariamente normales. Por ello, utilizamos el test no paramétrico de Mann-Whitney-Wilcoxon para dos muestras independientes. En general, contrasta si una población tiende a tomar valores mayores que la otra:
+
+$$
+H_0:P(X_{\text{chicas}}>X_{\text{chicos}})
+=P(X_{\text{chicas}}<X_{\text{chicos}})
+\quad\text{frente a}\quad
+H_1:P(X_{\text{chicas}}>X_{\text{chicos}})
+>P(X_{\text{chicas}}<X_{\text{chicos}}).
+$$
+
+No necesitamos normalidad, pero sí que necesitamos observaciones independientes dentro y entre grupos. Esta muestra cumple esa condición por tratarse de estudiantes distintos. Si las dos distribuciones tienen la misma forma y solo difieren en localización, puede interpretarse como un contraste de medianas $H_0:M_{\text{chicas}}=M_{\text{chicos}}$ frente a $H_1:M_{\text{chicas}}>M_{\text{chicos}}$. Para comprobar en qué medida es razonable esta interpretación, representamos ambas distribuciones y comprobamos la igualdad aproximada de sus formas y variabilidades mediante el bootstrap de cociente de varianzas.
+
+```{r}
+mat_chicas <- datos$Curricular.units.1st.sem..enrolled.[datos$Gender == 0]
+mat_chicos <- datos$Curricular.units.1st.sem..enrolled.[datos$Gender == 1]
+
+datos$Genero.p7 <- factor(
+  datos$Gender, levels = c(0, 1),
+  labels = c("Chicas", "Chicos")
+)
+
+boxplot(Curricular.units.1st.sem..enrolled. ~ Genero.p7,
+        data = datos, col = c("pink", "skyblue"),
+        main = "Unidades matriculadas según género",
+        xlab = "")
+
+plot(density(mat_chicas), main = "", xlab = "Unidades matriculadas",
+     col = "firebrick", lwd = 2)
+lines(density(mat_chicos), col = "steelblue", lwd = 2)
+legend("topright", c("Chicas", "Chicos"),
+       col = c("firebrick", "steelblue"), lwd = 2, bty = "n")
+
+RatioVarBootstrap.p7 <- function(x, y, B = 2000, alpha = 0.05) {
+  thetaBx <- sapply(1:B, function(b) {
+    var(sample(x, size = length(x), replace = TRUE))
+  })
+  thetaBy <- sapply(1:B, function(b) {
+    var(sample(y, size = length(y), replace = TRUE))
+  })
+  thetaB <- thetaBx / thetaBy
+  sd_theta <- sd(thetaB)
+  interv <- vector("list")
+  interv$normal <- var(x) / var(y) +
+    c(-1, 1) * qnorm(1 - alpha / 2) * sd_theta
+  interv$percentiles <- quantile(
+    thetaB, probs = c(alpha / 2, 1 - alpha / 2)
+  )
+  plot(density(thetaB),
+       main = "Bootstrap distribution for variance ratio",
+       xlab = "F", col = "red3", lwd = 2)
+  return(interv)
+}
+
+set.seed(456)
+var_boot_p7 <- RatioVarBootstrap.p7(mat_chicas, mat_chicos,
+                                    B = 2000, alpha = 0.01)
+
+wilcox.test(mat_chicas, mat_chicos,
+            alternative = "greater",
+            conf.level = 0.99)
+```
+
+Los intervalos bootstrap al 99% para el cociente de varianzas permiten confirmar si las muestras presentan variabilidad comparable sin imponer normalidad. En este problema, las distribuciones se solapan y no presentan una asimetría que impida usar la interpretación de localización con cautela. Los tamaños son 85 chicas y 47 chicos.
+
+Con la corrección de continuidad, el test de Mann-Whitney-Wilcoxon proporciona $W=2495.5$ y $p=0.006581$. Como $p<0.01$, rechazamos $H_0$ y concluimos que las unidades matriculadas tienden a ser mayores en las chicas que en los chicos. También puede aplicarse un test de permutación para la comparación de medias, pero el test de Mann-Whitney-Wilcoxon es más apropiado al tratarse de recuentos con distribuciones no normales y sin asumir una diferencia paramétrica concreta.
 
 ### c)
 
 **Estudiad la correlación entre las variables Curricular.units.1st.sem..enrolled. y Curricular.units.2nd.sem..enrolled.. Programad una función para contrastar la hipótesis** $H_0:\tau=0$ frente a $H_1:\tau\neq0$, donde $\tau$ es el coeficiente de correlación de Kendall, mediante un test de permutación y aplicadla a estas dos variables. ¿Qué conclusiones se obtienen?
 
+Como ambas variables son recuentos discretos y pueden presentar empates, usamos el coeficiente $\tau$ de Kendall, que no requiere normalidad ni relación lineal. El contraste programado en la práctica 7 utiliza permutaciones de una de las variables y conserva emparejamientos independientes:
+
+$$
+H_0:\tau=0
+\qquad
+H_1:\tau\neq0.
+$$
+
+El p-valor bilateral se obtiene como la proporción de permutaciones cuyo valor absoluto de $\tau$ es al menos tan extremo como el observado.
+
+```{r}
+TestPermTauKendall <- function(x, y, R = 10000,
+                               alternative = "two.sided") {
+  statistic <- cor(x, y, method = "kendall")
+  todos <- y
+  statPerm <- function(r) cor(sample(x), todos, method = "kendall")
+  valoresPerm <- sapply(1:R, statPerm)
+
+  if (alternative == "two.sided")
+    pval <- mean(abs(valoresPerm) >= abs(statistic))
+  if (alternative == "greater")
+    pval <- mean(valoresPerm >= statistic)
+  if (alternative == "less")
+    pval <- mean(valoresPerm <= statistic)
+
+  plot(density(valoresPerm), main = "Permutation test for Kendall tau",
+       xlab = "tau", col = "red3", lwd = 2)
+  abline(v = statistic, col = "blue", lwd = 2, lty = 2)
+  abline(v = -statistic, col = "blue", lwd = 2, lty = 2)
+  cat(c("tau observed:", round(statistic, 6), "\n"))
+  cat(c("p-value:", pval, "\n"))
+  return(pval)
+}
+
+set.seed(123)
+tau_perm_p7 <- TestPermTauKendall(
+  datos$Curricular.units.1st.sem..enrolled.,
+  datos$Curricular.units.2nd.sem..enrolled.,
+  R = 10000,
+  alternative = "two.sided"
+)
+```
+
+El coeficiente observado es $\tau=0.9071657$. Con $R=10000$ permutaciones se obtiene $p=0$; al ser una aproximación por Monte Carlo, significa que ninguna de las permutaciones fue al menos tan extrema, por lo que el p-valor estimado es menor que $1/(R+1)$ y rechazamos $H_0$ con $\alpha=0.01$. Como $\tau$ es positivo y muy próximo a 1, existe una correlación muy fuerte: los estudiantes matriculados en muchas asignaturas el primer semestre suelen estar matriculados en muchas asignaturas el segundo.
+
 ## Cuestiones generales
 
-## a)
+### a)
 
 **El equipo directivo de la institución afirma que el valor de Previous.qualification..grade. es inferior a 132. A partir de la información disponible en vuestra base de datos, determinad si es admisible dicha afirmación.**
 
-## b)
+La variable es numérica y contamos con una muestra grande ($n=132$). Para responder a la afirmación se utiliza un contraste unilateral asintótico de la media:
+
+$$
+H_0:\mu=132
+\qquad
+H_1:\mu<132.
+$$
+
+El test se aplica con una aproximación $t$, válida por el tamaño muestral aunque la distribución no sea exactamente normal. También podría plantearse $H_0:\mu\geq132$ frente a $H_1:\mu<132$; aquí el tamaño de muestra y la media observada producen la misma conclusión práctica.
+
+```{r}
+t.test(datos$Previous.qualification..grade.,
+       mu = 132,
+       alternative = "less",
+       conf.level = 0.99)
+```
+
+La media muestral es $132.7742$ y se obtiene $p=0.7274$ para $\alpha=0.01$. Por tanto, no se rechaza que la media poblacional sea igual a 132 y no existe evidencia muestral suficiente para afirmar que sea inferior a 132. La afirmación del equipo directivo no es admisible como conclusión estadística con estos datos.
+
+### b)
 
 **Estudiad si existen diferencias estadísticamente significativas entre las medias de la variable Previous.qualification..grade. para las distintas categorías de la variable Gender. Si las hay, indicad para qué categoría o categorías de dicha variable se obtiene un mayor valor de Previous.qualification..grade.. Comprobad si se cumplen las hipótesis necesarias para aplicar el método elegido.**
 
-## c)
+Como existen dos categorías independientes, contrastamos:
+
+$$
+H_0:\mu_{\text{chicas}}=\mu_{\text{chicos}},
+\qquad
+H_1:\mu_{\text{chicas}}\neq\mu_{\text{chicos}}.
+$$
+
+Antes de elegir el test comprobamos normalidad mediante Shapiro-Wilk y varianza mediante un test de varianzas y Levene.
+
+```{r}
+datos$Genero.general <- factor(
+  datos$Gender, levels = c(0, 1),
+  labels = c("Chicas", "Chicos")
+)
+
+shapiro.test(datos$Previous.qualification..grade.[datos$Gender == 0])
+shapiro.test(datos$Previous.qualification..grade.[datos$Gender == 1])
+
+var.test(Previous.qualification..grade. ~ Genero.general,
+         data = datos, alternative = "two.sided")
+
+library(lawstat)
+levene.test(datos$Previous.qualification..grade.,
+            datos$Genero.general)
+
+t.test(Previous.qualification..grade. ~ Genero.general,
+       data = datos, alternative = "two.sided",
+       var.equal = FALSE, conf.level = 0.99)
+```
+
+La normalidad se rechaza para las chicas ($p=0.005312$) y no se rechaza para los chicos ($p=0.1095$), pero los tamaños muestrales son suficientemente grandes para aplicar el test asintótico de Welch. Además, la prueba F rechaza igualdad de varianzas ($p=0.001102$) y Levene también sugiere heterogeneidad ($p=0.01791$). Por ello, elegimos exactamente el test $t$ de Welch, que no exige varianzas iguales.
+
+Las medias muestrales son 133.2471 para las chicas y 131.9191 para los chicos. El test de Welch obtiene $p=0.5751$ para un nivel de significación $\alpha=0.01$, por lo que no se rechaza $H_0$. No hay evidencia suficiente de diferencias significativas entre las medias de ambos géneros, luego no podemos señalar una categoría con un valor mayor.
+
+### c)
 
 **Se desea comparar los valores de Admission.grade entre los estudiantes con Educational.special.needs=0 y Educational.special.needs=1. ¿Se podría decir que la variable Admission.grade toma valores significativamente superiores en el primer grupo que en el segundo? Discutid el procedimiento empleado para responder la pregunta.**
+
+Las muestras tienen tamaños 131 y 1. Por tanto, no es razonable aplicar el test $t$ ni verificar normalidad en el grupo de una única observación; la forma normal tampoco puede inferirse con ese tamaño.
+
+Podemos plantear un test no paramétrico de Mann-Whitney-Wilcoxon:
+
+$$
+H_0:P(X_0>X_1)=P(X_0<X_1)
+\qquad
+H_1:P(X_0>X_1)>P(X_0<X_1).
+$$
+
+Sin embargo, al disponer de una sola observación en el segundo grupo, la potencia es mínima y el test no permite una comparación poblacional fiable.
+
+```{r}
+datos_necesidades <- read.table("AbandoEst_10.txt",
+                                header = TRUE, as.is = TRUE)
+
+admi_sin_necesidad <- datos_necesidades$Admission.grade[
+  datos_necesidades$Educational.special.needs == 0
+]
+admi_con_necesidad <- datos_necesidades$Admission.grade[
+  datos_necesidades$Educational.special.needs == 1
+]
+
+mean(admi_sin_necesidad)
+mean(admi_con_necesidad)
+
+wilcox.test(admi_sin_necesidad, admi_con_necesidad,
+            alternative = "greater", exact = FALSE)
+```
+
+La media muestral es 126.2275 en el grupo sin necesidades educativas especiales y 139.8 en el único estudiante con necesidad especial. El test asintótico de Mann-Whitney-Wilcoxon obtiene $p=0.1186$ con $\alpha=0.01$, por lo que no rechaza la igualdad de localización.
+
+En consecuencia, no se puede afirmar que `Admission.grade` sea significativamente superior en el primer grupo. De hecho, el único dato observado de necesidad especial es mayor, pero no permite estimar su distribución ni extraer una conclusión general.
